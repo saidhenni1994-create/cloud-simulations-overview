@@ -1,66 +1,59 @@
-# cloud-simulations-overview
-Overview of all cloud engineering simulations I have completed (Verizon, AWS APAC /Forage ) and simulations in progress (Coursevita DevOps, Anthropos Cost Optimization). Individual detailed repositories will be published soon.
-# 📘 Cloud Simulations Overview (WIP)
+# Cloud and Production Support Labs
 
-This repository provides a structured overview of all cloud engineering and technical support simulations I have completed or am currently working on.  
-Each simulation will be published as a standalone repository progressively.
+Reproducible local exercises for infrastructure, DevOps, and technical support. All incident records and suggested cloud designs are practice scenarios. This repository also preserves the [original simulation index](https://github.com/saidhenni1994-create/cloud-simulations-overview/blob/77c90fc3e631923db6dab7cf8f589f4042ee7df2/README.md).
 
----
+```mermaid
+flowchart LR
+  Client --> Service[Kubernetes ClusterIP]
+  Service --> Ready[Ready support-lab pods]
+  Ready --> Logs[JSON request records]
+  Logs --> CLI[Python incident summary]
+  HCL[Terraform AWS definitions] --> Plan[Mocked Terraform plan]
+```
 
-# ✅ Completed Simulations
+## Install and run
 
-## 📡 Verizon Cloud Platform Job Simulation (Forage)
-**Status:** Completed — awaiting final evaluation  
-**Key Work:**
-- Evaluated cloud-native architecture components for a VPN product concept  
-- Used Python CLI tools to assess redundancy, resiliency, and least-privilege access  
-- Researched cloud security (DDoS protection, encryption, network filtering)  
-- Delivered a stakeholder-ready presentation summarizing findings  
-**Standalone Repo:** Coming soon
+Python 3.12 works for the CLI and HTTP tests.
 
----
+```sh
+python -m unittest discover -s tests -v
+python ops.py --analyze fixtures/incident.jsonl
+SIMULATE_DEPENDENCY_FAILURE=1 python ops.py
+```
 
-## 🌏 AWS APAC Solutions Architecture Simulation (Forage)
-**Status:** Completed — awaiting result feedback  
-**Key Work:**
-- Designed a scalable Elastic Beanstalk architecture  
-- Created cost analysis and performance improvement recommendations  
-- Explained AWS concepts in simple, client-friendly language  
-**Standalone Repo:** Coming soon
+In another terminal, compare `curl -i http://127.0.0.1:8000/livez` with the response from `/readyz`. The fixture contains four requests and two upstream errors attributed to inventory. Log analysis reports malformed records separately and emits only selected fields.
 
----
+### Docker and Kubernetes
 
-# 🔧 In-Progress Simulations
+Use a local kind cluster named `support-lab` with kubectl and Docker.
 
-## 🛠️ Coursevita – DevOps Engineer Simulation
-**Status:** In Progress  
-**Key Tasks:**
-- Monitoring EC2 + Load Balancers  
-- Reviewing logs and troubleshooting alerts  
-- Practicing CI/CD fundamentals  
-- Handling simulated on-call incidents  
-**Standalone Repo:** Coming soon
+```sh
+docker build -t support-lab:local .
+kind create cluster --name support-lab
+kind load docker-image support-lab:local --name support-lab
+kubectl --context kind-support-lab apply -f k8s/app.yaml
+kubectl --context kind-support-lab rollout status deployment/support-lab
+kubectl --context kind-support-lab port-forward service/support-lab 8088:80
+```
 
----
+Check `http://localhost:8088/readyz`. To exercise an unready rollout, set `SIMULATE_DEPENDENCY_FAILURE=1` on the Deployment in that local context and inspect rollout status and EndpointSlices. Restore service with `kubectl --context kind-support-lab rollout undo deployment/support-lab`. The workload drops Linux capabilities, runs as a non-root user with a read-only filesystem, and omits the service-account token.
 
-## 💰 Anthropos – Cloud Cost Optimization Challenge
-**Status:** In Progress  
-**Key Tasks:**
-- Analyzing compute, storage, and networking cost usage  
-- Reviewing S3 lifecycle, tagging, autoscaling rules  
-- Preparing a 50% cost-reduction optimization plan  
-**Standalone Repo:** Coming soon
+### Terraform and CI
 
----
+With Terraform 1.7 or newer, run `terraform -chdir=terraform init -backend=false`, `terraform -chdir=terraform validate`, then `terraform -chdir=terraform test`. The test uses a mocked AWS provider and plan mode. The sample config includes a DynamoDB table and a table-scoped IAM policy document. GitHub Actions runs tests and builds the container image.
 
-# 📁 Roadmap
-- Today: Publish overview + structure  
-- Next: Add AWS APAC architecture/Add full Verizon detailed repository  
-- Then: Add Coursevita + Anthropos repos with screenshots, notes, and summaries  
-- Continuous: Update progress as simulations advance
+## Incident runbook
 
----
+1. Confirm which requests are affected and compare the start time with the most recent rollout.
+2. Compare liveness and readiness. If readiness is failing while liveness passes, inspect dependencies, pod events, and EndpointSlices before restarting anything.
+3. Analyze sanitized logs by status and upstream. Roll back a confirmed bad rollout or repair the failing dependency. Verify request recovery and record what changed.
 
-# 📅 Status
-This repository serves as a master index for all cloud simulations listed in my resume.  
-Updates are added daily as work progresses.
+## Cloud design exercises
+
+| Scenario | Evidence and proposed approach |
+| --- | --- |
+| Resilient cloud VPN concept | Model two independent tunnels and routing failover. Document failure detection, least privilege, and recovery verification. |
+| Scalable application design | Sketch a load-balanced Elastic Beanstalk deployment across availability zones. Separate application health from dependent database health. |
+| On-call response | Use the inventory fixture and readiness drill to identify the failing upstream, restore service, and draft a customer update. |
+| Cloud cost analysis | Model compute as hours × rate and log storage as retained GB × rate. Compare utilization and retention assumptions before proposing savings. |
+

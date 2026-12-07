@@ -1,0 +1,4 @@
+{"status":200,"upstream":"inventory"}
+{"status":503,"upstream":"inventory"}
+{"status":504,"upstream":"inventory"}
+{"status":200,"upstream":"catalog"}
