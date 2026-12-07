@@ -1,0 +1,18 @@
+{
+  "cost": {
+    "baseline": [
+      {"service": "compute", "quantity": 600, "unit_rate": "0.04"},
+      {"service": "log storage", "quantity": 80, "unit_rate": "0.025"}
+    ],
+    "proposal": [
+      {"service": "compute", "quantity": 500, "unit_rate": "0.04"},
+      {"service": "log storage", "quantity": 40, "unit_rate": "0.025"}
+    ]
+  },
+  "vpn": {"preference": ["primary", "secondary"]},
+  "capacity": {
+    "instances": {"zone-a": 2, "zone-b": 2},
+    "demand": 140,
+    "capacity_per_instance": 80
+  }
+}

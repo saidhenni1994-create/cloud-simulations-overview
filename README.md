@@ -50,6 +50,8 @@ With Terraform 1.7 or newer, run `terraform -chdir=terraform init -backend=false
 
 ## Cloud design exercises
 
+Run `python simulate.py fixtures/cloud-scenarios.json` to compare synthetic cost estimates, tunnel routing during outages, and application capacity after losing the largest zone. These are original practice models inspired by the scenarios in the old index. Rates and utilization are supplied as fixture inputs. The model outputs estimated differences and assumes immediate route selection and fixed per-instance throughput.
+
 | Scenario | Evidence and proposed approach |
 | --- | --- |
 | Resilient cloud VPN concept | Model two independent tunnels and routing failover. Document failure detection, least privilege, and recovery verification. |
