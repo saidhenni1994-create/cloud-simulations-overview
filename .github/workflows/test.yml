@@ -21,3 +21,20 @@ jobs:
           terraform init -backend=false
           terraform validate
           terraform test
+  kubernetes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: helm/kind-action@v1.12.0
+        with:
+          cluster_name: support-lab
+      - run: |
+          docker build -t support-lab:local .
+          kind load docker-image support-lab:local --name support-lab
+          kubectl --context kind-support-lab apply -f k8s/app.yaml
+          kubectl --context kind-support-lab rollout status deployment/support-lab --timeout=90s
+      - run: |
+          kubectl --context kind-support-lab port-forward service/support-lab 8088:80 &
+          forward_pid=$!
+          trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 --fail http://127.0.0.1:8088/readyz
