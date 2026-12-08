@@ -26,3 +26,24 @@ jobs:
         run: docker build -t portfolio-app:test .
       - if: matrix.project == 'payment-recovery'
         run: pip install cfn-lint && cfn-lint template.yaml
+  observability:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/intelligent-api-monitoring
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Prometheus scrape and Grafana provisioning
+        run: |
+          export GRAFANA_PASSWORD="$(openssl rand -hex 24)"
+          docker compose up -d --build
+          trap 'docker compose down -v' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS 'http://127.0.0.1:9095/api/v1/query?query=lab_probe_total' 2>/dev/null | jq -e '.data.result | length > 0' >/dev/null &&
+              curl -fsS -u "admin:$GRAFANA_PASSWORD" http://127.0.0.1:3010/api/dashboards/uid/api-incident-monitor 2>/dev/null | jq -e '.dashboard.uid == "api-incident-monitor"' >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs --tail=25
+          exit 1
