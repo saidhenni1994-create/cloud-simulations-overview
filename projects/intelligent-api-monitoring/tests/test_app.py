@@ -28,3 +28,16 @@ class MonitoringTests(unittest.TestCase):
                              ["detected", "acknowledged", "resolved"])
             self.assertGreater(report["availability_24h"], 0)
             self.assertIn('lab_probe_total{outcome="503"} 2', client.get("/metrics").text)
+
+    def test_opt_in_recovery_only_resets_transient_fixture_and_preserves_ticket(self):
+        with tempfile.TemporaryDirectory() as folder, TestClient(
+            create_app(Path(folder) / "monitor.db", auto_recover_after=2)
+        ) as client:
+            self.assertFalse(client.post("/api/scenarios/401").json()["synthetic_reset"])
+            self.assertFalse(client.post("/api/scenarios/401").json()["synthetic_reset"])
+            self.assertFalse(client.post("/api/scenarios/503").json()["synthetic_reset"])
+            self.assertTrue(client.post("/api/scenarios/503").json()["synthetic_reset"])
+            self.assertEqual(client.get("/synthetic/health").status_code, 200)
+            ticket = client.get("/api/report").json()["incidents"][0]
+            self.assertEqual(ticket["state"], "open")
+            self.assertEqual(ticket["timeline"][-1]["action"], "synthetic service reset")

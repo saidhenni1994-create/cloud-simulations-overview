@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS timeline(incident INTEGER, at REAL, action TEXT);
 """
 
 
-def create_app(database=None, interval=0, retries=1):
+def create_app(database=None, interval=0, retries=1, auto_recover_after=0):
     database = database or os.environ.get("MONITOR_DB", "monitor.db")
 
     def db():
@@ -124,6 +124,7 @@ def create_app(database=None, interval=0, retries=1):
         if outcome == "healthy" and elapsed >= 100:
             outcome = "slow"
         now = time.time()
+        recovered = False
         with closing(db()) as con, con:
             con.execute("INSERT INTO probes VALUES (?, ?, ?, ?)", (now, outcome, elapsed, attempt + 1))
             if outcome != "healthy":
@@ -132,8 +133,23 @@ def create_app(database=None, interval=0, retries=1):
                                      (outcome, severity, now))
                 if result.rowcount:
                     con.execute("INSERT INTO timeline VALUES (?,?,?)", (result.lastrowid, now, "detected"))
-        LOG.info(json.dumps({"event": "probe", "outcome": outcome, "latency_ms": elapsed, "attempts": attempt + 1}))
-        return {"outcome": outcome, "latency_ms": elapsed, "attempts": attempt + 1}
+                if auto_recover_after and outcome in TRANSIENT:
+                    recent = [row["outcome"] for row in con.execute(
+                        "SELECT outcome FROM probes ORDER BY rowid DESC LIMIT ?", (auto_recover_after,)
+                    )]
+                    if recent == [outcome] * auto_recover_after:
+                        incident = con.execute(
+                            "SELECT id FROM incidents WHERE outcome=? AND closed IS NULL", (outcome,)
+                        ).fetchone()
+                        con.execute("INSERT INTO timeline VALUES (?,?,?)",
+                                    (incident["id"], now, "synthetic service reset"))
+                        recovered = True
+        if recovered:
+            app.state.scenario = "healthy"
+        LOG.info(json.dumps({"event": "probe", "outcome": outcome, "latency_ms": elapsed,
+                             "attempts": attempt + 1, "synthetic_reset": recovered}))
+        return {"outcome": outcome, "latency_ms": elapsed, "attempts": attempt + 1,
+                "synthetic_reset": recovered}
 
     async def schedule():
         while True:
@@ -202,4 +218,5 @@ def create_app(database=None, interval=0, retries=1):
 
 
 app = create_app(interval=max(0, int(os.environ.get("PROBE_INTERVAL", "5"))),
-                 retries=max(0, min(3, int(os.environ.get("PROBE_RETRIES", "1")))))
+                 retries=max(0, min(3, int(os.environ.get("PROBE_RETRIES", "1")))),
+                 auto_recover_after=max(0, min(10, int(os.environ.get("AUTO_RECOVER_AFTER", "0")))))

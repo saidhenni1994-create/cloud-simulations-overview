@@ -19,7 +19,7 @@ flowchart LR
 
 Use Python 3.12. Install `requirements.txt`, run `python -m unittest discover -s tests -v`, then `uvicorn app:app --host 127.0.0.1 --port 8100`. Open http://127.0.0.1:8100/. For the optional local stack, set a local `GRAFANA_PASSWORD` and run `docker compose up --build`. Prometheus uses port 9095 and Grafana uses 3010. Stop with `docker compose down`.
 
-Use scenario controls to inject 401, 403, 404, 429, 500, 502, 503, 504, DNS, connection failures, timeout, malformed JSON, database failure, or high latency. Retry counts are limited by `PROBE_RETRIES` (0–3). The safe recovery control resets the synthetic endpoint to healthy. Ticket acknowledgment and resolution are operator actions and are retained in the timeline.
+Use scenario controls to inject 401, 403, 404, 429, 500, 502, 503, 504, DNS, connection failures, timeout, malformed JSON, database failure, or high latency. Retry counts are limited by `PROBE_RETRIES` (0–3). The safe recovery control resets the synthetic endpoint to healthy. Set `AUTO_RECOVER_AFTER=2` to enable automatic recovery after two consecutive probes with the same transient outcome, after each probe exhausts its configured retries. Automation resets only the local synthetic fixture, adds a timeline event, and leaves the ticket open until an operator confirms recovery. Ticket acknowledgment and resolution are retained in the timeline.
 
 ## Runbook and limitations
 
