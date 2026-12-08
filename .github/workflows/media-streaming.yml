@@ -1,0 +1,30 @@
+name: HLS Streaming and CDN Lab
+on:
+  push:
+    paths: ['projects/media-streaming-cdn/**', '.github/workflows/media-streaming.yml']
+  pull_request:
+    paths: ['projects/media-streaming-cdn/**', '.github/workflows/media-streaming.yml']
+permissions:
+  contents: read
+jobs:
+  hls:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/media-streaming-cdn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: |
+          python fixtures.py media
+          docker compose up -d
+          trap 'docker compose down' EXIT
+          for attempt in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8170/healthy/index.m3u8 -o /dev/null; then break; fi
+            sleep 1
+          done
+          STREAMING_LAB_BASE=http://127.0.0.1:8170 python -m unittest discover -s tests -v
+          ffmpeg -v error -i http://127.0.0.1:8170/healthy/index.m3u8 -f null -

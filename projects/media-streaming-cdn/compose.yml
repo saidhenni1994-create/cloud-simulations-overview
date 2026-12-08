@@ -1,0 +1,14 @@
+services:
+  origin:
+    image: nginx:1.28-alpine
+    volumes:
+      - ./origin.conf:/etc/nginx/conf.d/default.conf:ro
+      - ${MEDIA_ROOT:-./media}:/media:ro
+  edge:
+    image: nginx:1.28-alpine
+    depends_on:
+      - origin
+    volumes:
+      - ./edge.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8170:8080"
