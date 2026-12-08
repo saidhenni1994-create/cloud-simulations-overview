@@ -38,5 +38,23 @@ jobs:
           forward_pid=$!
           trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 --fail http://127.0.0.1:8088/readyz
+      - name: Validate AWS-only manifest schemas and local Service backends
+        run: |
+          kubectl --context kind-support-lab apply --dry-run=server -f k8s/aws-reference/
+          kubectl --context kind-support-lab get endpointslices -l kubernetes.io/service-name=support-lab -o json |
+            jq -e '[.items[].endpoints[] | select(.conditions.ready == true)] | length >= 2'
+          kubectl --context kind-support-lab exec deployment/support-lab -- python -c "import urllib.request; assert urllib.request.urlopen('http://support-lab/readyz', timeout=5).status == 200"
       - name: Recover from a simulated dependency failure
-        run: sh k8s/recover.sh
+        run: |
+          set -o pipefail
+          sh k8s/recover.sh 2>&1 | tee recovery-log.txt
+          kubectl --context kind-support-lab get endpointslices -l kubernetes.io/service-name=support-lab -o json |
+            jq '[.items[].endpoints[] | select(.conditions.ready == true)] | {ready_endpoints: length}' > recovery-endpoints.json
+          jq -e '.ready_endpoints >= 2' recovery-endpoints.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kind-recovery-evidence
+          path: |
+            recovery-log.txt
+            recovery-endpoints.json
+          retention-days: 2

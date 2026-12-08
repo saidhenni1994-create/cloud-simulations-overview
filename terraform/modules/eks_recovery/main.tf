@@ -66,7 +66,7 @@ resource "aws_eks_cluster" "reference" {
     authentication_mode                         = "API"
     bootstrap_cluster_creator_admin_permissions = false
   }
-  depends_on = [aws_iam_role_policy_attachment.cluster]
+  depends_on = [aws_iam_role_policy_attachment.cluster, aws_cloudwatch_log_group.control_plane]
 }
 
 output "security_contract" {

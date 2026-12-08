@@ -1,33 +1,103 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Appointment Receptionist</title><style>
-*{box-sizing:border-box}body{margin:0;background:#edf4f5;color:#17303b;font:16px/1.5 system-ui}main{max-width:920px;margin:auto;padding:30px 18px}h1{font-size:clamp(28px,5vw,50px);margin:.2em 0}small{color:#006359}section{background:white;padding:17px;border:1px solid #adc8cc;border-radius:12px;margin:12px 0}button,input,select{font:inherit;margin:4px;padding:7px}button{background:#065f56;color:white;border:0;border-radius:5px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.grid section{margin:0}li{margin:.5em 0}
-</style><main><small>LOCAL LAB · SYNTHETIC PATIENTS</small><h1>Appointment Receptionist</h1>
-<p>Schedule appointments, route simulated patient requests, and dispatch simulated reminders.</p>
-<section><form id="login"><label>Role <select name="role"><option>admin</option><option>receptionist</option></select></label>
-<label>Password <input type="password" name="password" required></label><button>Sign in</button></form><p role="status" id="message"></p></section>
-<div id="workspace" hidden><div class="grid"><section><h2>New appointment</h2><form id="booking">
+:root{color-scheme:light;--ink:#173139;--muted:#4d666b;--edge:#c9d9da;--green:#006455;--bg:#edf4f4}
+[hidden]{display:none!important}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui}main{max-width:1160px;margin:auto;padding:32px 20px}
+small{color:var(--green);font-weight:700;letter-spacing:.07em;text-transform:uppercase}h1{font-size:clamp(29px,5vw,56px);line-height:1.1;letter-spacing:-.045em;margin:.2em 0}h2{font-size:1.25rem;margin:0 0 .55rem}h3{font-size:1rem;margin:0 0 .5rem}p{color:var(--muted)}
+section{background:white;padding:18px;border:1px solid var(--edge);border-radius:14px;margin:14px 0}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px}.grid section{margin:0}.controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+label{display:grid;gap:4px;font-size:.9rem}button,input,select{font:inherit;padding:8px;border-radius:7px}input,select{max-width:100%;min-width:0;border:1px solid #79999b;background:#fff;color:var(--ink)}button{background:var(--green);color:white;border:1px solid transparent;cursor:pointer}button:disabled{opacity:.5;cursor:default}.secondary{background:#eaf3f2;color:var(--green);border-color:#a8c2c0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #067465;outline-offset:3px}
+.table-wrap{overflow:auto;margin-top:12px}table{width:100%;min-width:620px;border-collapse:collapse;text-align:left}th,td{padding:9px 8px;border-bottom:1px solid var(--edge)}th{color:var(--muted);font-size:.8rem;text-transform:uppercase}td button{margin:2px;font-size:.85rem}.status{font-size:.8rem;background:#dbf2e9;padding:3px 7px;border-radius:20px}.cancelled{background:#f8ece5}.metrics{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.metric{background:#eef5f5;padding:8px 12px;border-radius:7px}.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}.chart{border:1px solid var(--edge);border-radius:10px;padding:12px}.bar{display:grid;grid-template-columns:minmax(90px,1fr) 2fr auto;gap:8px;align-items:center;margin:5px 0;width:100%;background:#edf5f5;color:var(--ink);text-align:left;font-size:.85rem}.bar[aria-pressed=true]{outline:2px solid var(--green)}.fill{height:9px;background:#087b6a;border-radius:10px}.toolbar{display:flex;align-items:center;gap:8px;margin-top:12px}#message{margin:8px 0;min-height:1.5em}#change{margin-top:12px;padding:12px;background:#eef5f5;border-radius:8px}
+</style></head><body><main><small>Local lab · Synthetic patients</small><h1>Appointment Receptionist</h1>
+<p>Manage the clinic schedule, simulate patient requests, and review booking activity.</p>
+<section><form id="login" class="controls"><label>Role <select name="role"><option>admin</option><option>receptionist</option></select></label>
+<label>Password <input type="password" name="password" required autocomplete="current-password"></label><button>Sign in</button></form>
+<button type="button" id="logout" class="secondary" hidden>Sign out</button><p role="status" id="message"></p></section>
+<div id="workspace" hidden><div class="grid"><section><h2>New appointment</h2><form id="booking" class="controls">
 <label>Patient <select name="patient"><option>Patient-A</option><option>Patient-B</option><option>Patient-C</option></select></label>
 <label>Clinic <select name="provider"><option>Clinic-1</option><option>Clinic-2</option></select></label>
 <label>Local time <input type="datetime-local" name="slot" step="1800" required></label><button>Book</button></form></section>
-<section><h2>Reception desk</h2><form id="reception"><label>Patient request <select name="intent"><option>book</option><option>cancel</option><option>hours</option><option>other</option></select></label><button>Simulate</button></form><p id="reply"></p></section></div>
-<section><h2>Appointments</h2><ul id="bookings"></ul></section>
-<section id="admin" hidden><h2>Administrative report</h2><p id="report"></p><button id="dispatch">Dispatch due notifications</button></section></div></main>
+<section><h2>Reception desk</h2><form id="reception" class="controls"><label>Patient request <select name="intent"><option>book</option><option>cancel</option><option>hours</option><option>other</option></select></label><button>Simulate</button></form><p id="reply"></p></section></div>
+<section><h2>Appointments</h2><div class="controls">
+<label>Search appointments <input id="search" type="search" maxlength="80" placeholder="Patient, clinic, or ID"></label>
+<label>Status <select id="state"><option value="">All statuses</option><option value="booked">Booked</option><option value="cancelled">Cancelled</option></select></label>
+<label>Clinic filter <select id="provider"><option value="">All clinics</option><option>Clinic-1</option><option>Clinic-2</option></select></label>
+<label>Appointment day (UTC) <input id="day" type="date"></label><button id="clear" class="secondary">Clear filters</button></div>
+<form id="change" hidden><div class="controls"><label>New local time <input type="datetime-local" name="slot" step="1800" required></label><button>Save new time</button><button type="button" id="discard" class="secondary">Discard</button></div></form>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Appointment table"><table><thead><tr><th scope="col">ID</th><th scope="col">Patient</th><th scope="col">Clinic</th><th scope="col">Local time</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead><tbody id="bookings"></tbody></table></div>
+<p id="empty" hidden>No appointments match these filters.</p><div class="toolbar"><button id="previous" class="secondary">Previous</button><span id="page"></span><button id="next" class="secondary">Next</button></div></section>
+<section id="admin" hidden><h2>Booking analytics</h2><p>Charts use the selected filters. Select a bar to narrow the table.</p>
+<div class="metrics" id="report"></div><div class="charts">
+<div class="chart"><h3>By status</h3><div id="statuses"></div></div><div class="chart"><h3>By clinic</h3><div id="clinics"></div></div><div class="chart"><h3>Appointments by UTC day</h3><div id="dates"></div></div></div>
+<div class="toolbar"><button id="dispatch">Dispatch due notifications</button></div></section></div></main>
 <script>
 const el=id=>document.getElementById(id);
-let token='';
-async function api(url,method='GET',body) {
- const r=await fetch(url,{method,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
- const data=await r.json();if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Check the submitted fields');return data;
+const node=(tag,value='')=>Object.assign(document.createElement(tag),{textContent:value});
+let token='', offset=0, editing=null, requestNumber=0, debounce;
+const pageSize=25;
+const filters={q:el('search'),state:el('state'),provider:el('provider'),day:el('day')};
+async function api(url,method='GET',body){
+ const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await r.json();if(!r.ok){if(r.status===401&&token)signOut();throw Error(typeof data.detail==='string'?data.detail:'Check the submitted fields');}return data;
 }
-function guarded(fn){return async e=>{e.preventDefault();try{await fn(e);el('message').textContent='Action completed';}catch(error){el('message').textContent=error.message;}}}
+function signOut(){
+ token='';requestNumber++;offset=0;editing=null;el('change').hidden=true;
+ el('workspace').hidden=true;el('login').hidden=false;el('logout').hidden=true;el('login').reset();
+ for(const filter of Object.values(filters))filter.value='';
+}
+function guarded(fn, success='Action completed'){return async e=>{e?.preventDefault();try{await fn(e);el('message').textContent=success;}catch(error){el('message').textContent=error.message;}}}
+function chart(id,values,filter){
+ const target=el(id), entries=Object.entries(values);
+ target.replaceChildren();
+ if(!entries.length){target.append(node('p','No matching appointments'));return;}
+ const peak=Math.max(...entries.map(([,count])=>count));
+ for(const [label,count] of entries){
+  const bar=node('button');bar.type='button';bar.className='bar';bar.setAttribute('aria-pressed',String(filters[filter].value===label));
+  const fill=node('span');fill.className='fill';fill.style.width=(100*count/peak)+'%';fill.setAttribute('aria-hidden','true');
+  bar.append(node('span',label),fill,node('strong',count));
+  bar.onclick=guarded(async()=>{filters[filter].value=filters[filter].value===label?'':label;offset=0;await refresh();},'Chart filter applied');
+  target.append(bar);
+ }
+}
 async function refresh(){
- const list=await api('/api/bookings');el('bookings').replaceChildren();
- for(const row of list){const item=document.createElement('li');item.textContent=row.patient+' · '+row.provider+' · '+new Date(row.slot).toLocaleString()+' · '+row.state;
- if(row.state==='booked'){const cancel=document.createElement('button');cancel.textContent='Cancel';cancel.onclick=guarded(async()=>{await api('/api/bookings/'+row.id,'DELETE');await refresh()});item.append(cancel);}el('bookings').append(item);}
- if(!el('admin').hidden){const r=await api('/api/report');el('report').textContent=(r.bookings.booked??0)+' active · '+(r.bookings.cancelled??0)+' cancelled · '+(r.simulated_deliveries.confirmation??0)+' confirmations · '+(r.simulated_deliveries.reminder??0)+' reminders';}
+ const request=++requestNumber;
+ const params=new URLSearchParams(Object.entries(filters).map(([name,input])=>[name,input.value]).filter(([,value])=>value));
+ const query=new URLSearchParams(params);query.set('offset',offset);query.set('limit',pageSize+1);
+ const [list,report]=await Promise.all([api('/api/bookings?'+query),el('admin').hidden?null:api('/api/report?'+params)]);
+ if(request!==requestNumber)return;
+ if(!list.length&&offset){offset=Math.max(0,offset-pageSize);return refresh();}
+ el('bookings').replaceChildren();
+ for(const row of list.slice(0,pageSize)){
+  const tr=node('tr'), state=node('span',row.state);state.className='status '+row.state;
+  tr.append(...[row.id,row.patient,row.provider,new Date(row.slot).toLocaleString()].map(v=>node('td',v)));
+  const status=node('td'), actions=node('td');status.append(state);tr.append(status,actions);
+  if(row.state==='booked'){
+   const change=node('button','Reschedule');change.className='secondary';
+   change.onclick=()=>{editing=row.id;el('change').hidden=false;el('change').reset();el('change').elements.slot.focus();};
+   const cancel=node('button','Cancel');cancel.className='secondary';
+   cancel.onclick=guarded(async()=>{await api('/api/bookings/'+row.id,'DELETE');if(editing===row.id)el('discard').click();await refresh();},'Appointment cancelled');
+   actions.append(change,cancel);
+  }
+  el('bookings').append(tr);
+ }
+ el('empty').hidden=list.length>0;
+ el('page').textContent='Page '+(offset/pageSize+1);
+ el('previous').disabled=!offset;el('next').disabled=list.length<=pageSize;
+ if(report){
+  const numbers={Booked:report.bookings.booked??0,Cancelled:report.bookings.cancelled??0,Confirmations:report.simulated_deliveries.confirmation??0,Reminders:report.simulated_deliveries.reminder??0,Reschedules:report.simulated_deliveries.reschedule??0};
+  el('report').replaceChildren(...Object.entries(numbers).map(([label,count])=>{const box=node('span',label+' · '+count);box.className='metric';return box;}));
+  chart('statuses',report.bookings,'state');chart('clinics',report.by_clinic,'provider');chart('dates',report.by_date,'day');
+ }
 }
-el('login').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));token=(await api('/api/login','POST',fields)).token;e.target.reset();el('workspace').hidden=false;el('admin').hidden=fields.role!=='admin';await refresh();});
-el('booking').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));fields.slot=new Date(fields.slot).toISOString();await api('/api/bookings','POST',fields);await refresh();});
+el('login').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));token=(await api('/api/login','POST',fields)).token;e.target.reset();e.target.hidden=true;el('logout').hidden=false;el('workspace').hidden=false;el('admin').hidden=fields.role!=='admin';await refresh();},'Signed in');
+el('logout').onclick=()=>{signOut();el('message').textContent='Signed out';};
+el('booking').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));fields.slot=new Date(fields.slot).toISOString();await api('/api/bookings','POST',fields);e.target.reset();await refresh();},'Appointment booked');
+el('change').onsubmit=guarded(async e=>{const slot=new Date(e.target.elements.slot.value).toISOString();await api('/api/bookings/'+editing,'PATCH',{slot});editing=null;e.target.hidden=true;await refresh();},'Appointment rescheduled');
+el('discard').onclick=()=>{editing=null;el('change').hidden=true;};
 el('reception').onsubmit=guarded(async e=>{el('reply').textContent=(await api('/api/reception','POST',Object.fromEntries(new FormData(e.target)))).reply;});
-el('dispatch').onclick=guarded(async()=>{await api('/api/notifications/dispatch','POST');await refresh();});
-</script></html>
+el('dispatch').onclick=guarded(async()=>{await api('/api/notifications/dispatch','POST');await refresh();},'Due notifications dispatched');
+el('previous').onclick=guarded(async()=>{offset=Math.max(0,offset-pageSize);await refresh();},'Previous page');
+el('next').onclick=guarded(async()=>{offset+=pageSize;await refresh();},'Next page');
+const apply=guarded(async()=>{offset=0;await refresh();},'Filters applied');
+el('clear').onclick=()=>{for(const input of Object.values(filters))input.value='';apply();};
+el('search').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(()=>{if(token)apply();},180);};
+for(const [name,input] of Object.entries(filters))if(name!=='q')input.onchange=apply;
+</script></body></html>

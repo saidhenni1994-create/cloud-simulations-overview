@@ -14,6 +14,9 @@ exporters:
   awsemf:
     region: us-east-1
     namespace: RecoveryLab
+    log_stream_name: worker-metrics
+    resource_to_telemetry_conversion:
+      enabled: false
     log_group_name: /reference/recovery-lab/metrics
 service:
   pipelines:

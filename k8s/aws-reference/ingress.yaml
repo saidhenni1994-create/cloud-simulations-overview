@@ -1,0 +1,22 @@
+# Requires AWS Load Balancer Controller. Apply only in an authorized AWS environment.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: support-lab
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/success-codes: "200"
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: support-lab
+                port:
+                  number: 80

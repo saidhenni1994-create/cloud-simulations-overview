@@ -89,4 +89,15 @@ flowchart LR
   ADOT[Undeployed collector config] --> AWS[CloudWatch and X-Ray]
 ```
 
-The reference EKS module defines two private workload subnets, a private API endpoint, scoped service trust, and audit logging. A mock plan validates the design. The reference excludes managed node groups, registry and control-plane access, private VPC endpoints, and the load-balancer controller. The example HPA requires Kubernetes Metrics Server, which is outside the kind workflow. The [AWS collector configuration](k8s/observability/otel-aws-reference.yaml) describes CloudWatch and X-Ray exporters. Workload instrumentation and IAM bindings are required to run those exporters. Prometheus and Grafana configuration for the synthetic probe service lives in the incident monitoring application.
+The **undeployed EKS reference** adds a private control plane, a two-AZ managed node group, immutable ECR with scan-on-push and retention, and private service access via ECR interface endpoints and an S3 gateway endpoint. The launch template requires IMDSv2 and encrypted gp3 worker storage. The group permits 2–4 nodes and rolls one worker at a time. HPA controls workload replicas when Metrics Server is available. The node-group range by itself does not install a node autoscaler.
+
+| Component | Local or CI evidence | AWS reference |
+| --- | --- | --- |
+| Registry and worker pool | Docker image load into kind and Terraform mock-plan assertions | ECR, private endpoint routing and managed EKS nodes |
+| Load balancing | ClusterIP Service routes requests between kind pods | [Internal ALB ingress](k8s/aws-reference/ingress.yaml) with IP targets and readiness checks |
+| Recovery | CI stalls an unhealthy rollout, rolls back and waits for ready replicas | Same readiness and rolling deployment pattern |
+| Observability | Workload stdout and probes in kind | Retained EKS audit logs and [ADOT exporter settings](k8s/observability/otel-aws-reference.yaml) for CloudWatch and X-Ray |
+
+A real AWS rollout would require an approved change, access entries for private Kubernetes administration, a privately reachable registry for the controller and app images, AWS Load Balancer Controller with its own IAM identity, and workload instrumentation backed by the collector identity. The internal ALB manifest has an HTTP listener for the reference. TLS needs a regional certificate and explicit listener policy. The collector configuration uses a loopback receiver for a colocated sidecar. It defines exporter behavior and IAM policy, without installing a collector. The example uses the managed CNI policy on the worker role for simplicity. Production designs should move CNI permissions to its own workload identity. AWS ingress reconciliation, telemetry delivery and node autoscaling require separate integration tests.
+
+For a failed local rollout, compare Deployment events, pod readiness and the Service's EndpointSlices. If the process is live but readiness fails, inspect dependency logs before restarting. Run `sh k8s/recover.sh` on the named local kind cluster to reproduce and reverse the fault. For AWS reference diagnosis, start with target health and controller events, then check the ingress class, subnet tags, endpoint access and workload identity.

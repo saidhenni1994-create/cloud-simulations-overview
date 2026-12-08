@@ -1,4 +1,7 @@
 mock_provider "aws" {
+  mock_data "aws_region" {
+    defaults = { name = "us-east-1" }
+  }
   mock_data "aws_partition" {
     defaults = { partition = "aws" }
   }
@@ -23,5 +26,20 @@ run "private_eks_reference" {
   assert {
     condition     = tolist(output.security_contract.subnet_cidrs) == tolist(["10.60.0.0/24", "10.60.1.0/24"])
     error_message = "Use two distinct workload subnets."
+  }
+
+  assert {
+    condition     = output.worker_contract.registry_mutable == "IMMUTABLE" && output.worker_contract.image_scan
+    error_message = "The ECR registry must scan uploads and preserve tag immutability."
+  }
+
+  assert {
+    condition     = !anytrue(output.worker_contract.subnet_public_ip) && output.worker_contract.metadata_tokens == "required" && output.worker_contract.encrypted_storage
+    error_message = "Worker subnets and launch templates must enforce private addressing, IMDSv2, and encrypted storage."
+  }
+
+  assert {
+    condition     = output.worker_contract.min_workers == 2 && output.worker_contract.max_workers == 4 && contains(output.worker_contract.interface_names, "ecr.dkr") && contains(output.worker_contract.interface_names, "elasticloadbalancing")
+    error_message = "Retain bounded node scaling and private registry/load-balancer API connectivity."
   }
 }
