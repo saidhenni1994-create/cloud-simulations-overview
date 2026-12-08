@@ -59,3 +59,9 @@ Run `python simulate.py fixtures/cloud-scenarios.json` to compare synthetic cost
 | On-call response | Use the inventory fixture and readiness drill to identify the failing upstream, restore service, and draft a customer update. |
 | Cloud cost analysis | Model compute as hours × rate and log storage as retained GB × rate. Compare utilization and retention assumptions before proposing savings. |
 
+
+### Private compute and networking
+
+The reusable module at `terraform/modules/private_compute` describes an EC2 instance in a private VPC subnet. Its security group has no inbound or outbound rules. The instance has no public IP and uses IMDSv2 and an encrypted root volume. The test uses a synthetic AMI ID and the mocked AWS provider. Run the Terraform commands above to evaluate both the DynamoDB and EC2 plans locally. The module is an isolated design exercise with no internet gateway, NAT gateway, or remote administration path.
+
+The Kubernetes CI job also injects a synthetic dependency failure, checks that the rollout stalls at the readiness gate, reverses the faulty revision, and waits for healthy replicas.
