@@ -1,0 +1,20 @@
+services:
+  monitor:
+    build: .
+    ports: ["127.0.0.1:8100:8000"]
+    volumes: ["monitor-db:/data"]
+  prometheus:
+    image: prom/prometheus:v3.5.1
+    ports: ["127.0.0.1:9095:9090"]
+    volumes: ["./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:12.1.2
+    ports: ["127.0.0.1:3010:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?Set a local Grafana password}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/dashboards:/var/lib/grafana/dashboards:ro
+volumes:
+  monitor-db: {}

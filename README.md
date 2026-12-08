@@ -65,3 +65,28 @@ Run `python simulate.py fixtures/cloud-scenarios.json` to compare synthetic cost
 The reusable module at `terraform/modules/private_compute` describes an EC2 instance in a private VPC subnet. Its security group has no inbound or outbound rules. The instance has no public IP and uses IMDSv2 and an encrypted root volume. The test uses a synthetic AMI ID and the mocked AWS provider. Run the Terraform commands above to evaluate both the DynamoDB and EC2 plans locally. The module is an isolated design exercise with no internet gateway, NAT gateway, or remote administration path.
 
 The Kubernetes CI job also injects a synthetic dependency failure, checks that the rollout stalls at the readiness gate, reverses the faulty revision, and waits for healthy replicas.
+
+## Portfolio applications
+
+| Project | Repository path |
+| --- | --- |
+| Intelligent API Monitoring & Incident Management Platform | [Incident monitoring](projects/intelligent-api-monitoring/) |
+| AI Receptionist & Appointment Management Platform | [Appointment receptionist](projects/appointment-receptionist/) |
+| Serverless Payment Recovery & Duplicate Transaction Prevention | [Payment recovery](projects/payment-recovery/) |
+
+## Enterprise Kubernetes Infrastructure Recovery
+
+The existing kind drill starts the hardened Docker workload, confirms Service readiness, injects a dependency failure and rolls back the stalled update. [Recovery script](k8s/recover.sh) · [CPU autoscaling configuration](k8s/scaling.yaml)
+
+```mermaid
+flowchart LR
+  GitHub[GitHub Actions] --> Docker[Container build]
+  Docker --> Kind[Local kind cluster]
+  Kind --> Service[ClusterIP Service]
+  Service --> Pods[Readiness-gated Pods]
+  Drill[Failure and rollback drill] --> Kind
+  TF[Mock Terraform tests] --> EKS[Undeployed private EKS control plane]
+  ADOT[Undeployed collector config] --> AWS[CloudWatch and X-Ray]
+```
+
+The reference EKS module defines two private workload subnets, a private API endpoint, scoped service trust, and audit logging. A mock plan validates the design. The reference excludes managed node groups, registry and control-plane access, private VPC endpoints, and the load-balancer controller. The example HPA requires Kubernetes Metrics Server, which is outside the kind workflow. The [AWS collector configuration](k8s/observability/otel-aws-reference.yaml) describes CloudWatch and X-Ray exporters. Workload instrumentation and IAM bindings are required to run those exporters. Prometheus and Grafana configuration for the synthetic probe service lives in the incident monitoring application.

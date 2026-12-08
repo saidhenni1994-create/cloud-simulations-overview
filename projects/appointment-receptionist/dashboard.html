@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Appointment Receptionist</title><style>
+*{box-sizing:border-box}body{margin:0;background:#edf4f5;color:#17303b;font:16px/1.5 system-ui}main{max-width:920px;margin:auto;padding:30px 18px}h1{font-size:clamp(28px,5vw,50px);margin:.2em 0}small{color:#006359}section{background:white;padding:17px;border:1px solid #adc8cc;border-radius:12px;margin:12px 0}button,input,select{font:inherit;margin:4px;padding:7px}button{background:#065f56;color:white;border:0;border-radius:5px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}.grid section{margin:0}li{margin:.5em 0}
+</style><main><small>LOCAL LAB · SYNTHETIC PATIENTS</small><h1>Appointment Receptionist</h1>
+<p>Schedule appointments, route simulated patient requests, and dispatch simulated reminders.</p>
+<section><form id="login"><label>Role <select name="role"><option>admin</option><option>receptionist</option></select></label>
+<label>Password <input type="password" name="password" required></label><button>Sign in</button></form><p role="status" id="message"></p></section>
+<div id="workspace" hidden><div class="grid"><section><h2>New appointment</h2><form id="booking">
+<label>Patient <select name="patient"><option>Patient-A</option><option>Patient-B</option><option>Patient-C</option></select></label>
+<label>Clinic <select name="provider"><option>Clinic-1</option><option>Clinic-2</option></select></label>
+<label>Local time <input type="datetime-local" name="slot" step="1800" required></label><button>Book</button></form></section>
+<section><h2>Reception desk</h2><form id="reception"><label>Patient request <select name="intent"><option>book</option><option>cancel</option><option>hours</option><option>other</option></select></label><button>Simulate</button></form><p id="reply"></p></section></div>
+<section><h2>Appointments</h2><ul id="bookings"></ul></section>
+<section id="admin" hidden><h2>Administrative report</h2><p id="report"></p><button id="dispatch">Dispatch due notifications</button></section></div></main>
+<script>
+const el=id=>document.getElementById(id);
+let token='';
+async function api(url,method='GET',body) {
+ const r=await fetch(url,{method,headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body)});
+ const data=await r.json();if(!r.ok)throw Error(typeof data.detail==='string'?data.detail:'Check the submitted fields');return data;
+}
+function guarded(fn){return async e=>{e.preventDefault();try{await fn(e);el('message').textContent='Action completed';}catch(error){el('message').textContent=error.message;}}}
+async function refresh(){
+ const list=await api('/api/bookings');el('bookings').replaceChildren();
+ for(const row of list){const item=document.createElement('li');item.textContent=row.patient+' · '+row.provider+' · '+new Date(row.slot).toLocaleString()+' · '+row.state;
+ if(row.state==='booked'){const cancel=document.createElement('button');cancel.textContent='Cancel';cancel.onclick=guarded(async()=>{await api('/api/bookings/'+row.id,'DELETE');await refresh()});item.append(cancel);}el('bookings').append(item);}
+ if(!el('admin').hidden){const r=await api('/api/report');el('report').textContent=(r.bookings.booked??0)+' active · '+(r.bookings.cancelled??0)+' cancelled · '+(r.simulated_deliveries.confirmation??0)+' confirmations · '+(r.simulated_deliveries.reminder??0)+' reminders';}
+}
+el('login').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));token=(await api('/api/login','POST',fields)).token;e.target.reset();el('workspace').hidden=false;el('admin').hidden=fields.role!=='admin';await refresh();});
+el('booking').onsubmit=guarded(async e=>{const fields=Object.fromEntries(new FormData(e.target));fields.slot=new Date(fields.slot).toISOString();await api('/api/bookings','POST',fields);await refresh();});
+el('reception').onsubmit=guarded(async e=>{el('reply').textContent=(await api('/api/reception','POST',Object.fromEntries(new FormData(e.target)))).reply;});
+el('dispatch').onclick=guarded(async()=>{await api('/api/notifications/dispatch','POST');await refresh();});
+</script></html>

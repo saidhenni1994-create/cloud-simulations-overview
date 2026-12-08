@@ -39,11 +39,4 @@ jobs:
           trap 'kill "$forward_pid" 2>/dev/null || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 --fail http://127.0.0.1:8088/readyz
       - name: Recover from a simulated dependency failure
-        run: |
-          kubectl --context kind-support-lab set env deployment/support-lab SIMULATE_DEPENDENCY_FAILURE=1
-          if kubectl --context kind-support-lab rollout status deployment/support-lab --timeout=20s; then
-            echo "The readiness gate accepted the faulty revision"
-            exit 1
-          fi
-          kubectl --context kind-support-lab rollout undo deployment/support-lab
-          kubectl --context kind-support-lab rollout status deployment/support-lab --timeout=90s
+        run: sh k8s/recover.sh

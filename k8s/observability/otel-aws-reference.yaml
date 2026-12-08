@@ -1,0 +1,27 @@
+# Undeployed configuration for the AWS distribution of OpenTelemetry Collector.
+# Supply an authenticated workload identity and instrument the application separately.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 127.0.0.1:4317
+processors:
+  batch:
+    timeout: 5s
+exporters:
+  awsxray:
+    region: us-east-1
+  awsemf:
+    region: us-east-1
+    namespace: RecoveryLab
+    log_group_name: /reference/recovery-lab/metrics
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awsxray]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [awsemf]

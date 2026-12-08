@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>API Monitoring &amp; Incident Management</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0d1624;color:#edf4ff;font:16px/1.5 system-ui}main{max-width:1020px;margin:auto;padding:38px 20px}h1{font-size:clamp(30px,5vw,52px);line-height:1.08;margin:.3em 0}h2{margin:0 0 .4em}small{color:#80eed0}p{color:#b4c6dd}section,article{background:#17263a;border:1px solid #304158;border-radius:12px;padding:16px;margin:12px 0}button,select{font:inherit;padding:9px;background:#80eed0;color:#122335;border:0;border-radius:5px;margin:4px}select{background:#f1f6ff}li{margin-bottom:5px}.cardrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(255px,1fr));gap:14px}.cardrow section{margin:0}strong{font-size:24px}.incident button{margin-left:0}#notice{min-height:1.5em}
+</style><main><small>LOCAL OPERATIONS LAB · SYNTHETIC TRAFFIC</small><h1>API Monitoring &amp; Incident Management</h1>
+<p>Inject a fault, inspect the evidence, and follow the ticket through recovery.</p>
+<div class="cardrow"><section><h2>Availability</h2><strong id="availability">—</strong><p>24-hour synthetic probe window</p></section><section><h2>Latest probe</h2><strong id="latest">—</strong><p id="latency"></p></section></div>
+<section><h2>Scenario control</h2><label for="scenario">Simulated response</label> <select id="scenario"></select>
+<button id="inject">Run scenario</button><button id="recover">Restore healthy service</button><div id="notice" role="status"></div></section>
+<div class="cardrow"><section><h2>Incident queue</h2><div id="incidents"></div></section><section><h2>Recent probes</h2><ul id="probes"></ul></section></div>
+</main><script>
+const el = id => document.getElementById(id);
+const text = (name,value) => Object.assign(document.createElement(name),{textContent:value});
+async function request(url, options) {
+  const response = await fetch(url,options);
+  if (!response.ok) throw Error('Request failed ('+response.status+')');
+  return response.json();
+}
+async function render() {
+  const data = await request('/api/report');
+  if (!el('scenario').length) for (const s of data.scenarios) el('scenario').append(new Option(s,s));
+  el('availability').textContent = data.availability_24h === null ? '—' : data.availability_24h+'%';
+  el('latest').textContent = data.probes[0]?.outcome ?? 'No probes';
+  el('latency').textContent = data.probes.length ? data.probes[0].latency+' ms' : '';
+  el('probes').replaceChildren(...data.probes.slice(0,10).map(p=>text('li',p.outcome+' · '+p.latency+' ms · '+p.attempts+' attempt(s)')));
+  el('incidents').replaceChildren();
+  for (const i of data.incidents) {
+    const card=text('article','');card.className='incident';
+    card.append(text('h3','#'+i.id+' · '+i.evidence),text('p',i.severity+' · '+i.state),text('p',i.action),
+      text('p',i.timeline.map(t=>t.action).join(' → ')));
+    if (i.state!=='resolved') {
+      for(const state of ['acknowledged','resolved']) {
+        if(i.state===state)continue;
+        const button=text('button',state==='resolved'?'Resolve':'Acknowledge');
+        button.onclick=()=>act('/api/incidents/'+i.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({state,owner:'Demo operator'})});
+        card.append(button);
+      }
+    }
+    el('incidents').append(card);
+  }
+}
+async function act(url,options={method:'POST'}) {
+  try {await request(url,options);await render();el('notice').textContent='Action recorded';}
+  catch(error){el('notice').textContent=error.message;}
+}
+el('inject').onclick=()=>act('/api/scenarios/'+el('scenario').value);
+el('recover').onclick=()=>act('/api/recover');
+const refresh=()=>render().catch(error=>el('notice').textContent=error.message);
+refresh();setInterval(refresh,5000);
+</script></html>

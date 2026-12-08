@@ -1,0 +1,28 @@
+name: Portfolio application checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        project: [appointment-receptionist, intelligent-api-monitoring, payment-recovery]
+    defaults:
+      run:
+        working-directory: projects/${{ matrix.project }}
+    env:
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt pip-audit
+      - run: python -m unittest discover -s tests -v
+      - run: pip-audit -r requirements.txt
+      - if: matrix.project != 'payment-recovery'
+        run: docker build -t portfolio-app:test .
+      - if: matrix.project == 'payment-recovery'
+        run: pip install cfn-lint && cfn-lint template.yaml

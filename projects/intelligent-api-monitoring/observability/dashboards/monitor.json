@@ -1,0 +1,16 @@
+{
+  "uid": "api-incident-monitor",
+  "title": "Synthetic API Health",
+  "schemaVersion": 39,
+  "time": {"from": "now-15m", "to": "now"},
+  "panels": [
+    {"id": 1, "type": "timeseries", "title": "Probe outcomes",
+     "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0},
+     "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+     "targets": [{"expr": "lab_probe_total", "legendFormat": "{{outcome}}", "refId": "A"}]},
+    {"id": 2, "type": "timeseries", "title": "Last probe latency (ms)",
+     "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0},
+     "datasource": {"type": "prometheus", "uid": "local-prometheus"},
+     "targets": [{"expr": "lab_last_latency_milliseconds", "refId": "A"}]}
+  ]
+}

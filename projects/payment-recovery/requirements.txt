@@ -1,0 +1,2 @@
+boto3==1.44.19
+moto[dynamodb,sqs]==5.2.7
